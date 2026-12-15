@@ -18,7 +18,7 @@ for pin, a in {'12': 0, '11': 1, '10': 2, '9': 3, '8': 4, '7': 5, '6': 6, '5': 7
 for pin, d in {'13': 0, '14': 1, '15': 2, '17': 3, '18': 4, '19': 5, '20': 6, '21': 7}.items():
     SRAM[pin] = 'BD%d' % d
 
-# 74HCT245: A side = SRAM, B side = ISA. DIR = /MEMW (high: A->B, read), /OE from the GAL (only during /MEMR or /MEMW).
+# 74LS245 (symbol isa8:74HCT245, same pinout): A side = SRAM, B side = ISA. DIR = /MEMW (high: A->B, read), /OE from the GAL (only during /MEMR or /MEMW).
 BUF = {'1': 'MEMW', '19': 'BUFOE', '10': 'GND', '20': '+5V'}
 for i in range(8):
     BUF[str(2 + i)] = 'BD%d' % i
@@ -42,7 +42,7 @@ PARTS = {
     'J1': ('isa8:ISA_8bit', 'ISA 8 bit', 'isa-ram-expansion:ISA8_Edge', (40, 100), ISA),
     'U1': ('Memory_RAM:AS6C4008-55PCN', 'AS6C4008-55PCN', 'Package_DIP:DIP-32_W15.24mm', (130, 70), SRAM),
     'U2': ('isa8:GAL22V10', 'ATF22V10C', 'Package_DIP:DIP-24_W7.62mm', (130, 150), GAL),
-    'U3': ('isa8:74HCT245', '74HCT245', 'Package_DIP:DIP-20_W7.62mm', (210, 70), BUF),
+    'U3': ('isa8:74HCT245', '74LS245', 'Package_DIP:DIP-20_W7.62mm', (210, 70), BUF),
     'SW1': ('Switch:SW_DIP_x08', 'DIP 8', 'Button_Switch_THT:SW_DIP_SPSTx08_Slide_9.78x22.5mm_W7.62mm_P2.54mm', (210, 150), SW),
     'RN1': ('Device:R_Network08', '10k', 'Resistor_THT:R_Array_SIP9', (250, 150), RN),
     'R1': ('Device:R', '470', 'Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal', (180, 120), {'1': '+5V', '2': 'LED_A'}),
@@ -110,8 +110,8 @@ B['texts'] = [
 ] + [(str(i + 1), 61.0 + i * 2.54, 108.3, 0.8) for i in range(8)]
 B['btexts'] = [
     ('SW ON = active. SW1 card enable', 128.0, 106.6, 0.8),
-    ('SW2-4 fill from: 001 128K 010 192K 011 256K', 128.0, 108.1, 0.8),
-    ('100 320K 101 384K 110 448K 111 512K (to 640K)', 128.0, 109.6, 0.8),
+    ('SW2-4 fill from: 001 64K* 010 128K 011 192K', 128.0, 108.1, 0.8),
+    ('100 256K 101 384K 110 512K 111 576K (to 640K, *576K)', 128.0, 109.6, 0.8),
     ('SW5-8 UMB C800 D000 (fill >= 192K)', 128.0, 111.1, 0.8),
     ('D800 E000 (fill >= 256K)  GAL: RAMEXP2.jed', 128.0, 112.6, 0.8),
 ]

@@ -8,4 +8,4 @@ Qty,References,Value,Footprint
 1,SW1,DIP 8,Button_Switch_THT:SW_DIP_SPSTx08_Slide_9.78x22.5mm_W7.62mm_P2.54mm
 1,U1,AS6C4008-55PCN,Package_DIP:DIP-32_W15.24mm
 1,U2,ATF22V10C,Package_DIP:DIP-24_W7.62mm
-1,U3,74HCT245,Package_DIP:DIP-20_W7.62mm
+1,U3,74LS245,Package_DIP:DIP-20_W7.62mm

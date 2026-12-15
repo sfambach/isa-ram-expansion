@@ -4515,7 +4515,7 @@
       (effects
         (font
           (size 1.27 1.27))))
-    (property "Value" "74HCT245"
+    (property "Value" "74LS245"
       (at 210 88 0)
       (effects
         (font
