@@ -1,0 +1,38 @@
+GAL22V10
+RAMEXP2
+
+A15   A16   A17   A18   A19   MEMR  MEMW  ENn   UC8n  UD0n  UD8n  GND
+UE0n  F0n   F1n   F2n   LED   NC    CE    BUFOE SA18  SA17  SA16  VCC
+
+/CE = A18 * /ENn * /F0n * /A19 * F2n + A18 * /ENn * /F1n * /A19 * F2n + A19 * /ENn * /F0n * /A17 * /A18 + A19 * /ENn * /F1n * /A17 * /A18 + A19 * /ENn * /F2n * /A17 * /A18 + A17 * A18 * /ENn * /F2n * /A19 * F1n + A15 * A16 * A18 * A19 * /UD8n * /ENn * /A17 + A17 * /ENn * /F0n * /A19 * F1n * F2n + A15 * A18 * A19 * /UC8n * /ENn * /A16 * /A17 + A16 * A17 * A18 * /ENn * /F1n * /A19 * F0n + A16 * A18 * A19 * /UD0n * /ENn * /A15 * /A17 + A17 * A18 * A19 * /UE0n * /ENn * /A15 * /A16 + A16 * A17 * /ENn * /F1n * /A19 * F0n * F2n + A16 * A18 * /ENn * /F2n * /A19 * F0n * F1n
+
+/BUFOE = /CE * /MEMR + /CE * /MEMW
+
+/LED = /CE
+
+SA18 = A18 * /A19
+
+SA17 = A17 * /A19 + A17 * /A18 + A19 * A18
+
+SA16 = A16 * /A19 + A16 * /A18 + A19 * A18 * /A17 * A16 * A15 + A19 * A18 * A17 * /A16 * /A15
+
+DESCRIPTION
+
+ISA RAM expansion v2.0 - address decoder and bank remapper (ATF22V10C)
+Replaces U2 (74LS151), U4 (74LS02), U5 (74LS00) of v1.1.
+
+Inputs: A15..A19, /MEMR, /MEMW from the ISA bus; 8 DIP switches
+(switch ON = pin low, pull-ups on the board).
+  ENn          SW1  card enable
+  F2n F1n F0n  SW2..SW4  conventional fill start, binary (SW2 = MSB):
+               0 = off, 1 = 128K, 2 = 192K, 3 = 256K, 4 = 320K,
+               5 = 384K, 6 = 448K, 7 = 512K; RAM is mapped from there up to 640K
+  UC8n UD0n UD8n UE0n  SW5..SW8  UMB 32K blocks C8000, D0000, D8000, E0000
+
+SRAM mapping (no mirror, no double use):
+  conventional 128K..512K  -> SRAM 128K..512K (bus A18..A16 passed through)
+  conventional 512K..640K  -> SRAM 0..128K
+  UMB C8000/D0000          -> SRAM 128K..192K (free when fill start >= 192K)
+  UMB D8000/E0000          -> SRAM 192K..256K (free when fill start >= 256K)
+Outputs: /CE (SRAM chip enable), /BUFOE (74HCT245 /OE, only during
+/MEMR or /MEMW), SA16..SA18 (SRAM A16..A18), /LED (activity LED, sink).

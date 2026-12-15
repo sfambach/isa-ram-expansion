@@ -2,6 +2,8 @@
 
 ![PCB Front](https://github.com/misterblack1/isa-ram-expansion/blob/main/images/Front_Small.png?raw=true)
 
+> **Version 2.0 (GAL, design only, not yet built):** see [`v2.0/`](v2.0/README.md). One ATF22V10C replaces 74LS151/74LS02/74LS00, all 512 KB are usable at the same time, UMB in 32 KB blocks, switch ON = on. The v1.1 files in this folder are unchanged.
+
 This is my simple 8-bit ISA RAM expansion board. I created it to allow me to add UMB memory to a regular XT. It can also bring a 512k or 256k XT up to a full 640k.
 
 - It is simple and easy to build.
@@ -49,4 +51,12 @@ So to configure the card, you must configure the DIP switches to disable the ISA
 
 Set SW1, SW2, SW6, SW7 and SW8 to ON. The rest should be off. If you try to add UMB memory to upper bank C (768k to 897k) this will not work and cause a crash because you are already using lower bank C to expand from 256k to 320k. The only unused bank on this card would be B -- but you cannot use it for UMB because the 640k-768k range is typically used by the video card. (MDA, CDA, etc.)
 
+## Authors
 
+- **Adrian Black** (Adrian's Digital Basement) – original design v1.1
+- **Stefan Fambach** (SteFam) – idea and concept of the v2.0 build, review and testing – https://www.fambach.net
+- **Claude** (Anthropic AI) – implementation of the v2.0 build, via Claude Code
+
+## AI disclosure
+
+The v2.0 build in [`v2.0/`](v2.0) is made with AI assistance. Stefan Fambach had the idea, wrote the concept and reviews and tests every change; the implementation (schematics, PCB and logic design files, firmware and documentation) is written largely by Claude (Anthropic) via Claude Code. The original v1.1 design by Adrian Black is not AI-generated.

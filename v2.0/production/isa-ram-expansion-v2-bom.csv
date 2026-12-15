@@ -1,0 +1,11 @@
+Qty,References,Value,Footprint
+3,C1 C2 C3,100n,Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm
+1,C4,47u,Capacitor_THT:CP_Radial_D5.0mm_P2.50mm
+1,D1,LED,LED_THT:LED_D3.0mm
+1,J1,ISA 8 bit,isa-ram-expansion:ISA8_Edge
+1,R1,470,Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal
+1,RN1,10k,Resistor_THT:R_Array_SIP9
+1,SW1,DIP 8,Button_Switch_THT:SW_DIP_SPSTx08_Slide_9.78x22.5mm_W7.62mm_P2.54mm
+1,U1,AS6C4008-55PCN,Package_DIP:DIP-32_W15.24mm
+1,U2,ATF22V10C,Package_DIP:DIP-24_W7.62mm
+1,U3,74HCT245,Package_DIP:DIP-20_W7.62mm

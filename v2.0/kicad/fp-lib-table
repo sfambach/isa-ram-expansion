@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "isa-ram-expansion")(type "KiCad")(uri "${KIPRJMOD}/../lib/isa-ram-expansion.pretty")(options "")(descr "ISA 8-bit edge connector from Adrian Black's v1.1 board"))
+)
