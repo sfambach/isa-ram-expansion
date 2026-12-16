@@ -71,14 +71,19 @@ cd gal && python3 galv10.py RAMEXP2.pld && python3 verify_jed.py RAMEXP2.jed
 
 ### Own memory map: GAL generator
 
-[`gal/ramexp2_gen.py`](gal/ramexp2_gen.py) builds the .pld and .jed from a small JSON file, so the switches can mean something else without touching the board (other fill steps, e.g. 320K/448K boards, or other UMB addresses for a Tandy 1000 or an Amstrad):
+[`gal/ramexp2_gen.py`](gal/ramexp2_gen.py) builds the .pld and .jed from a small JSON file, so the switches can mean something else without touching the board (other fill steps, e.g. 320K/448K boards, other UMB addresses for a Tandy 1000 or an Amstrad, or other switch roles). All 8 DIP switches go straight to the GAL, so every switch can take any role:
 
 ```json
-{"name": "TANDY", "fill_start": [128, 256, 320, 384, 448, 512, 576], "umb": ["C0000", "D0000", "E0000", "E8000"]}
+{"name": "UMB5",
+ "switches": ["enable", "fill", "fill", "umb", "umb", "umb", "umb", "umb"],
+ "fill_start": [256, 384, 512],
+ "umb": ["C8000", "D0000", "D8000", "E0000", "E8000"]}
 ```
 
-- `fill_start`: start address in KB for the 7 codes of SW2–SW4 (code 0 = off), multiple of 32; RAM is mapped up to 640 KB, at most 512 KB.
-- `umb`: bus address of the 32K block for SW5–SW8 (A0000–F8000, `null` = unused).
+- `switches` (optional): role of SW1–SW8. `enable` = card on/off (at most one, none = always on), `fill` = one bit of the fill code (first fill switch = MSB), `umb` = one UMB block, `off` = unused. Default: `enable`, 3× `fill`, 4× `umb`.
+- `fill_start`: start address in KB per fill code, multiple of 32; with n fill switches 2^n − 1 values (code 0 = off) or 2^n values (code 0 included). RAM is mapped up to 640 KB, at most 512 KB.
+- `umb`: bus address of the 32K block for each `umb` switch in order (A0000–F8000, `null` = unused).
+- Limits: the 22V10 has 8–16 product terms per output; the generator stops with a message if a map needs more (e.g. 4 fill switches with 15 irregular steps).
 - The generator places every UMB block in a free SRAM block, locks it for the fill codes that already use that SRAM area, minimizes the equations (Quine-McCluskey), checks the product-term limits of the 22V10, assembles the .jed with `galv10.py` and simulates the fuse map for all switch settings (no double SRAM use).
 - Programming under Linux with [minipro](https://gitlab.com/DavidGriffith/minipro) (XGecu TL866/T48):
 
@@ -87,7 +92,7 @@ python3 gal/ramexp2_gen.py gal/examples/tandy-example.json
 minipro -p ATF22V10C -w gal/examples/TANDY.jed
 ```
 
-Examples: [`gal/examples/`](gal/examples) (`ramexp2.json` = the default map above).
+Examples: [`gal/examples/`](gal/examples) (`ramexp2.json` = default map, `tandy-example.json`, `umb5-example.json`).
 
 ## Slot bracket
 

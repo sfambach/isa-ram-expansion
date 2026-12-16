@@ -5,11 +5,13 @@ Builds the GAL22V10 equations (.pld) and the fuse map (.jed) from a small JSON
 memory map, checks the result by simulating the fuse map and prints the
 minipro command to program an ATF22V10C.
 
-The board wiring stays the same (pins, switches, SRAM A15 = bus A15); only the
-meaning of the switches changes:
-  SW1        card enable
-  SW2-SW4    conventional fill, 8 codes (code 0 = off), start address per code
-  SW5-SW8    one UMB 32K block each, bus address per switch
+The board wiring stays the same (pins, SRAM A15 = bus A15). All 8 DIP switches
+go straight to the GAL, so their roles are free:
+  enable     card on/off (at most one switch; none = card always on)
+  fill       one bit of the conventional fill code (first fill switch = MSB)
+  umb        one UMB 32K block, bus address per switch
+  off        not used
+Default: SW1 enable, SW2-SW4 fill, SW5-SW8 umb.
 
 Usage:
   python3 ramexp2_gen.py config.json            -> <name>.pld + <name>.jed
@@ -17,9 +19,11 @@ Usage:
 
 Config keys:
   name        8 characters max, file name and JEDEC signature
-  fill_start  7 start addresses in KB for the codes 1..7 (SW2 = MSB), multiple of 32.
+  switches    optional, 8 roles for SW1..SW8 (see above)
+  fill_start  start addresses in KB, multiple of 32, for n fill switches:
+              2^n - 1 values = codes 1.. (code 0 = off), 2^n values = codes 0..
               RAM is mapped from the start up to 640 KB, at most 512 KB.
-  umb         4 bus addresses (hex, 32K aligned, A0000-FFFFF) for SW5..SW8,
+  umb         one bus address per umb switch (hex, 32K aligned, A0000-F8000),
               or null for an unused switch.
 Each UMB block gets a fixed SRAM block. The GAL ignores a UMB switch when the
 selected fill already uses that SRAM block, so no SRAM area is ever used twice.
@@ -36,12 +40,14 @@ import verify_jed  # noqa: E402
 
 EXAMPLE = {
     "name": "RAMEXP2",
+    "switches": ["enable", "fill", "fill", "fill", "umb", "umb", "umb", "umb"],
     "fill_start": [64, 128, 192, 256, 384, 512, 576],
     "umb": ["C8000", "D0000", "D8000", "E0000"],
 }
 PINS = ('A15 A16 A17 A18 A19 MEMR MEMW ENn UC8n UD0n UD8n GND '
         'UE0n F0n F1n F2n LED CONV CE BUFOE SA18 SA17 SA16 VCC').split()
-UMB_SW = ['UC8n', 'UD0n', 'UD8n', 'UE0n']          # board signals of SW5..SW8
+SW_PIN = ['ENn', 'F2n', 'F1n', 'F0n', 'UC8n', 'UD0n', 'UD8n', 'UE0n']  # GAL inputs of SW1..SW8
+ROLES = ('enable', 'fill', 'umb', 'off')
 LIMIT = {'CONV': 16, 'CE': 16, 'SA18': 12, 'SA17': 10, 'SA16': 8}
 
 
@@ -57,21 +63,43 @@ def conv_sram(block):
     return block if block < 16 else block - 16
 
 
+def roles(cfg):
+    r = cfg.get('switches', EXAMPLE['switches'])
+    if len(r) != 8 or any(x not in ROLES for x in r):
+        raise SystemExit('switches: 8 roles out of %s expected' % ', '.join(ROLES))
+    en = [SW_PIN[i] for i, x in enumerate(r) if x == 'enable']
+    if len(en) > 1:
+        raise SystemExit('switches: only one enable switch possible')
+    fill = [SW_PIN[i] for i, x in enumerate(r) if x == 'fill']
+    umb = [SW_PIN[i] for i, x in enumerate(r) if x == 'umb']
+    return (en[0] if en else None), fill, umb
+
+
 def build_map(cfg):
-    starts = cfg['fill_start']
-    if len(starts) != 7:
-        raise SystemExit('fill_start needs 7 values (codes 1..7)')
+    en, fpins, upins = roles(cfg)
+    starts = cfg.get('fill_start', [])
+    ncode = 1 << len(fpins)
+    if len(starts) == ncode - 1:
+        first = 1
+    elif len(starts) == ncode:
+        first = 0
+    else:
+        raise SystemExit('fill_start needs %d values (code 0 = off) or %d values for %d fill switches'
+                         % (ncode - 1, ncode, len(fpins)))
     for s in starts:
         if s % 32 or not 0 <= s < 640:
             raise SystemExit('fill_start %r: multiple of 32 below 640 expected' % s)
     fills = {0: []}
-    for code, s in enumerate(starts, 1):
+    for code, s in enumerate(starts, first):
         fills[code] = fill_blocks(s)
     used = {c: {conv_sram(b) for b in bl} for c, bl in fills.items()}
-    umb = cfg['umb'] + [None] * (4 - len(cfg['umb']))
+    umb = list(cfg.get('umb', []))
+    if len(umb) > len(upins):
+        raise SystemExit('umb: %d addresses for %d umb switches' % (len(umb), len(upins)))
+    umb += [None] * (len(upins) - len(umb))
     umb_bus, umb_sram = {}, {}
     taken = set()
-    for i, adr in enumerate(umb[:4]):
+    for i, adr in enumerate(umb):
         if adr is None:
             continue
         a = int(str(adr), 16)
@@ -82,11 +110,14 @@ def build_map(cfg):
             raise SystemExit('umb %s used twice' % adr)
         # SRAM A15 is wired to bus A15: the SRAM block must have the same A15 parity
         cand = [s for s in range(16) if s % 2 == blk % 2 and s not in taken]
+        if not cand:
+            raise SystemExit('umb %s: no free SRAM block left' % adr)
         best = max(cand, key=lambda s: (sum(s not in used[c] for c in fills), s))
         taken.add(best)
         umb_bus[i], umb_sram[i] = blk, best
     allowed = {i: [c for c in fills if umb_sram[i] not in used[c]] for i in umb_bus}
-    return fills, umb_bus, umb_sram, allowed
+    return dict(en=en, fpins=fpins, upins=upins, fills=fills, umb_bus=umb_bus,
+                umb_sram=umb_sram, allowed=allowed)
 
 
 # ---------------------------------------------------------------- minimizer
@@ -140,51 +171,70 @@ def terms(cubes, names, fixed=()):
 
 
 # ---------------------------------------------------------------- equations
+def code_bits(code, n):
+    """Pin levels of the fill switches for a code (switch ON = low), MSB first."""
+    return [0 if code >> (n - 1 - k) & 1 else 1 for k in range(n)]
+
+
 def equations(cfg):
-    fills, umb_bus, umb_sram, allowed = build_map(cfg)
+    m = build_map(cfg)
+    en, fpins, upins, fills = m['en'], m['fpins'], m['upins'], m['fills']
+    n = len(fpins)
     eq = {}
-    # /CONV: vars ENn F2n F1n F0n A19 A18 A17 A16 A15 (switch inputs: 0 = ON)
-    names = ['ENn', 'F2n', 'F1n', 'F0n', 'A19', 'A18', 'A17', 'A16', 'A15']
+    # /CONV: vars [EN] fill switches A19..A15 (switch inputs: 0 = ON)
+    pre = [en] if en else []
+    names = pre + fpins + ['A19', 'A18', 'A17', 'A16', 'A15']
     on = []
-    for code in range(8):
-        for b in fills[code]:
-            f = (~code) & 7  # switch ON = low
-            on.append((0 << 8) | (f << 5) | b)
-    eq['CONV'] = terms(minimize(9, on), names)
-    # /CE = /CONV + UMB terms (vars F2n F1n F0n per block)
+    for code, blocks in fills.items():
+        for b in blocks:
+            bits = ([0] if en else []) + code_bits(code, n)
+            v = 0
+            for x in bits:
+                v = v << 1 | x
+            on.append(v << 5 | b)
+    eq['CONV'] = terms(minimize(len(names), on), names)
+    # /CE = /CONV + UMB terms (vars = fill switches per block)
     ce = ['/CONV']
-    for i, blk in umb_bus.items():
-        fixed = ['/ENn', '/' + UMB_SW[i]] + [('A%d' % (15 + k)) if blk >> k & 1 else '/A%d' % (15 + k)
-                                             for k in (4, 3, 2, 1, 0)]
-        on = [(~c) & 7 for c in allowed[i]]
-        ce += terms(minimize(3, on), ['F2n', 'F1n', 'F0n'], fixed)
+    for i, blk in m['umb_bus'].items():
+        fixed = (['/' + en] if en else []) + ['/' + upins[i]] + \
+            [('A%d' % (15 + k)) if blk >> k & 1 else '/A%d' % (15 + k) for k in (4, 3, 2, 1, 0)]
+        if n == 0:
+            ce += terms(['' ], [], fixed) if 0 in m['allowed'][i] else []
+            continue
+        on = [int(''.join(map(str, code_bits(c, n))), 2) for c in m['allowed'][i]]
+        dc = [int(''.join(map(str, code_bits(c, n))), 2) for c in range(1 << n) if c not in fills]
+        ce += terms(minimize(n, on, dc), fpins, fixed)
     eq['CE'] = ce
     # SRAM A16..A18: functions of the bus block (A19..A15), unused blocks don't care
     smap = {b: conv_sram(b) for b in range(20)}
-    smap.update({umb_bus[i]: umb_sram[i] for i in umb_bus})
+    smap.update({m['umb_bus'][i]: m['umb_sram'][i] for i in m['umb_bus']})
     for bit, name in ((3, 'SA18'), (2, 'SA17'), (1, 'SA16')):
         on = [b for b, s in smap.items() if s >> bit & 1]
         dc = [b for b in range(32) if b not in smap]
         eq[name] = terms(minimize(5, on, dc), ['A19', 'A18', 'A17', 'A16', 'A15'])
-    for n, lim in LIMIT.items():
-        cnt = len(eq[n]) if n != 'CE' else len(eq[n])
-        if cnt > lim:
-            raise SystemExit('%s needs %d product terms, the GAL22V10 pin has %d' % (n, cnt, lim))
-    return eq, (fills, umb_bus, umb_sram, allowed)
+    for name, lim in LIMIT.items():
+        if len(eq[name]) > lim:
+            raise SystemExit('%s needs %d product terms, the GAL22V10 pin has %d'
+                             % (name, len(eq[name]), lim))
+    return eq, m
 
 
-def pld(cfg, eq, info):
-    fills, umb_bus, umb_sram, allowed = info
+def pld(cfg, eq, m):
+    fills, n = m['fills'], len(m['fpins'])
     L = ['GAL22V10', cfg['name'], '',
          '   '.join(PINS[:12]), '   '.join(PINS[12:]), '',
          '; generated by ramexp2_gen.py from a JSON memory map - do not edit by hand',
-         '; fill codes (SW2 SW3 SW4, ON = 1):']
-    for c in range(1, 8):
+         '; switches SW1..SW8: ' + ' '.join(cfg.get('switches', EXAMPLE['switches']))]
+    if n:
+        L.append('; fill codes (%s, ON = 1):' % ' '.join('SW%d' % (SW_PIN.index(p) + 1) for p in m['fpins']))
+    for c in sorted(fills):
         b = fills[c]
-        L.append(';   %d%d%d  %dK..%dK' % (c >> 2 & 1, c >> 1 & 1, c & 1, b[0] * 32, (b[-1] + 1) * 32))
-    for i, blk in umb_bus.items():
+        txt = '%dK..%dK' % (b[0] * 32, (b[-1] + 1) * 32) if b else 'off'
+        L.append(';   %s  %s' % (format(c, '0%db' % n) if n else '-', txt))
+    for i, blk in m['umb_bus'].items():
         L.append('; SW%d UMB %05X -> SRAM %dK, allowed with fill codes %s'
-                 % (5 + i, blk << 15, umb_sram[i] * 32, ','.join(map(str, allowed[i]))))
+                 % (SW_PIN.index(m['upins'][i]) + 1, blk << 15, m['umb_sram'][i] * 32,
+                    ','.join(map(str, m['allowed'][i]))))
     L.append('')
 
     def put(lhs, ts):
@@ -201,24 +251,25 @@ def pld(cfg, eq, info):
     return '\n'.join(L) + '\n'
 
 
-def check(jed_path, info):
-    fills, umb_bus, umb_sram, allowed = info
+def check(jed_path, m):
+    en, fpins, upins, fills = m['en'], m['fpins'], m['upins'], m['fills']
     fuse = verify_jed.load(jed_path)
     P = verify_jed.PIN
-    names = ['ENn', 'UC8n', 'UD0n', 'UD8n', 'UE0n', 'F0n', 'F1n', 'F2n']
     errors = cases = 0
     for bits in itertools.product((0, 1), repeat=8):
-        sw = dict(zip(names, bits))       # 1 = switch ON
-        code = sw['F2n'] * 4 + sw['F1n'] * 2 + sw['F0n']
+        sw = dict(zip(SW_PIN, bits))       # 1 = switch ON
+        code = 0
+        for p in fpins:
+            code = code << 1 | sw[p]
         used = set()
         for block in range(32):
             exp = None
-            if sw['ENn']:
-                if block in fills[code]:
+            if en is None or sw[en]:
+                if block in fills.get(code, []):
                     exp = conv_sram(block)
-                for i, blk in umb_bus.items():
-                    if blk == block and sw[UMB_SW[i]] and code in allowed[i]:
-                        exp = umb_sram[i]
+                for i, blk in m['umb_bus'].items():
+                    if blk == block and sw[upins[i]] and code in m['allowed'][i]:
+                        exp = m['umb_sram'][i]
             if exp is not None:
                 if exp in used:
                     errors += 1
@@ -226,12 +277,13 @@ def check(jed_path, info):
             for memr, memw in ((0, 0), (1, 0), (0, 1)):
                 lv = {P['A%d' % (15 + i)]: block >> i & 1 for i in range(5)}
                 lv[P['MEMR']], lv[P['MEMW']] = 1 - memr, 1 - memw
-                for n in names:
-                    lv[P[n]] = 0 if sw[n] else 1
+                for p in SW_PIN:
+                    lv[P[p]] = 0 if sw[p] else 1
                 out = verify_jed.simulate(fuse, lv)
                 cases += 1
                 sel = exp is not None
-                if (out[P['CE']] == 0) != sel or (out[P['BUFOE']] == 0) != (sel and (memr or memw)):
+                if (out[P['CE']] == 0) != sel or (out[P['LED']] == 0) != sel or \
+                        (out[P['BUFOE']] == 0) != (sel and (memr or memw)):
                     errors += 1
                 elif sel and out[P['SA18']] * 8 + out[P['SA17']] * 4 + out[P['SA16']] * 2 + (block & 1) != exp:
                     errors += 1
@@ -247,12 +299,12 @@ def main(argv):
         return 1
     cfg = json.load(open(argv[1]))
     cfg['name'] = cfg['name'][:8]
-    eq, info = equations(cfg)
+    eq, m = equations(cfg)
     base = os.path.join(os.path.dirname(os.path.abspath(argv[1])), cfg['name'])
-    src = pld(cfg, eq, info)
+    src = pld(cfg, eq, m)
     open(base + '.pld', 'w').write(src)
     open(base + '.jed', 'w', encoding='latin-1', newline='\n').write(galv10.assemble(src))
-    cases, errors = check(base + '.jed', info)
+    cases, errors = check(base + '.jed', m)
     print('%s.pld / %s.jed written, product terms: %s' % (
         cfg['name'], cfg['name'], ', '.join('%s %d' % (n, len(eq[n])) for n in LIMIT)))
     print('simulation: %d cases, %d errors' % (cases, errors))

@@ -1,5 +1,15 @@
 {
   "name": "RAMEXP2",
+  "switches": [
+    "enable",
+    "fill",
+    "fill",
+    "fill",
+    "umb",
+    "umb",
+    "umb",
+    "umb"
+  ],
   "fill_start": [
     64,
     128,
