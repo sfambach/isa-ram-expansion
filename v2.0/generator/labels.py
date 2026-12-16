@@ -11,7 +11,7 @@ from design import B
 
 path = sys.argv[1]
 MM = pcbnew.FromMM
-SKIP = {'J1', 'SW1'}  # carry their own markings
+SKIP = {'J1', 'SW1', 'H1', 'H2'}  # carry their own markings
 INSIDE = ('R', 'U')  # long bodies: the label fits inside the outline
 SIZE = {'R': 0.8, 'U': 1.0}
 

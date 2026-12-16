@@ -17,6 +17,7 @@ Version 2.0 of the [8-bit ISA RAM expansion by Adrian Black](https://github.com/
 | Jumpers | JP1 enable, JP2 64K/128K, JP3 bypass | none – SW1 is the enable switch |
 | Switch logic | ON = bank **off** | ON = **on** (see [issue #7 upstream](https://github.com/misterblack1/isa-ram-expansion/issues/7)) |
 | Breakout header J2, spare gate | yes | removed, board is 74 → 51 mm high |
+| Slot bracket | none | 3D-printable bracket, 2 × M3 holes on the board ([`bracket/`](bracket)) |
 | Parts | 100 nF on 2.5 mm pitch, 0204 resistors | 100 nF on 5 mm pitch, 0207 resistor on 10.16 mm, values printed on the silkscreen |
 | LED resistor | 460 Ω (no standard value) | 470 Ω |
 
@@ -24,7 +25,7 @@ Logic ICs: four in v1.1, two in v2.0 (GAL + 245). The 245 cannot go into the GAL
 
 ## DIP switch settings
 
-ON = active. SW1 must be ON, otherwise the card is off.
+ON = active. SW1 must be ON, otherwise the card is off. The function of each switch (EN, F2, F1, F0, C8, D0, D8, E0) is printed below it.
 
 | Switch | Function |
 |---|---|
@@ -68,6 +69,35 @@ The GAL ignores a UMB switch whose SRAM area is already used by the fill (see th
 cd gal && python3 galv10.py RAMEXP2.pld && python3 verify_jed.py RAMEXP2.jed
 ```
 
+### Own memory map: GAL generator
+
+[`gal/ramexp2_gen.py`](gal/ramexp2_gen.py) builds the .pld and .jed from a small JSON file, so the switches can mean something else without touching the board (other fill steps, e.g. 320K/448K boards, or other UMB addresses for a Tandy 1000 or an Amstrad):
+
+```json
+{"name": "TANDY", "fill_start": [128, 256, 320, 384, 448, 512, 576], "umb": ["C0000", "D0000", "E0000", "E8000"]}
+```
+
+- `fill_start`: start address in KB for the 7 codes of SW2–SW4 (code 0 = off), multiple of 32; RAM is mapped up to 640 KB, at most 512 KB.
+- `umb`: bus address of the 32K block for SW5–SW8 (A0000–F8000, `null` = unused).
+- The generator places every UMB block in a free SRAM block, locks it for the fill codes that already use that SRAM area, minimizes the equations (Quine-McCluskey), checks the product-term limits of the 22V10, assembles the .jed with `galv10.py` and simulates the fuse map for all switch settings (no double SRAM use).
+- Programming under Linux with [minipro](https://gitlab.com/DavidGriffith/minipro) (XGecu TL866/T48):
+
+```
+python3 gal/ramexp2_gen.py gal/examples/tandy-example.json
+minipro -p ATF22V10C -w gal/examples/TANDY.jed
+```
+
+Examples: [`gal/examples/`](gal/examples) (`ramexp2.json` = the default map above).
+
+## Slot bracket
+
+[`bracket/`](bracket): 3D-printable ISA bracket, based on `ISA_Bracket_Eth.scad` by Sergey Kiselev ([isa8_eth](https://github.com/skiselev/isa8_eth), CERN-OHL-S v2).
+
+- Mounted with 2 × M3 screws and nuts through H1/H2 (Ø3.2, 5.0 mm from the bracket edge, 26 mm apart, lower hole = standard bracket hole 2).
+- Two variants: [`ISA_Bracket_RAM_v2.stl`](bracket/ISA_Bracket_RAM_v2.stl) (plain) and [`ISA_Bracket_RAM_v2_LED.stl`](bracket/ISA_Bracket_RAM_v2_LED.stl) with a Ø3.3 hole for the LED. Optional: bend the leads of D1 by 90° so that the LED lies on the board and points through the bracket.
+- Drawing: [`bracket-drawing.pdf`](bracket/bracket-drawing.pdf); rebuild with `sh bracket/build.sh` (OpenSCAD, xvfb-run, matplotlib).
+- Not printed or test-fitted yet.
+
 ## Resistor values (check of v1.1)
 
 | Part (v1.1 PCB) | Value | Check |
@@ -84,7 +114,7 @@ Differences between the v1.1 schematic and the v1.1 PCB:
 
 ## Open points before ordering
 
-- Slot bracket: not added. The v1.1 outline is kept (it fits); holes for a bracket need the exact ISA bracket dimensions.
+- Slot bracket: designed ([`bracket/`](bracket)), not printed or test-fitted yet.
 - Edge connector: order the board with ENIG (gold) and a bevelled edge – both are options at the PCB maker, not part of the files.
 - DIP switch: the silkscreen marks ON towards the top edge; check against the switch before soldering.
 - First board: test with only SW1 + one UMB block, then the fill settings.

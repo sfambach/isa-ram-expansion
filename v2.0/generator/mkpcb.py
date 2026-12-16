@@ -104,6 +104,15 @@ for item in B['outline']:
         sh.SetShape(pcbnew.SHAPE_T_ARC)
         sh.SetArcGeometry(V(item[1]), V(item[2]), V(item[3]))
     b.Add(sh)
+for i, (hx, hy) in enumerate(B.get('holes', [])):
+    h = pcbnew.FootprintLoad(FP + 'MountingHole.pretty', 'MountingHole_3.2mm_M3')
+    h.SetFPID(pcbnew.LIB_ID('MountingHole', 'MountingHole_3.2mm_M3'))
+    h.SetReference('H%d' % (i + 1))
+    h.SetValue('M3 bracket')
+    h.SetPosition(pcbnew.VECTOR2I(MM(hx), MM(hy)))
+    h.Reference().SetVisible(False)
+    h.Value().SetVisible(False)
+    b.Add(h)
 # keep tracks 0.5 mm away from the lower left edge next to the connector
 ka = pcbnew.ZONE(b)
 ka.SetIsRuleArea(True)
@@ -121,5 +130,10 @@ b.Add(ka)
 for f in b.GetFootprints():
     if f.GetReference() == 'SW1':
         f.SetZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
+    # GND pins of the DIP ICs: solid connection, the router often leaves only one thermal spoke
+    if f.GetReference() in ('U1', 'U2', 'U3'):
+        for p in f.Pads():
+            if p.GetNetname() == 'GND':
+                p.SetZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
 b.Save(OUT)
 print('saved', OUT)
