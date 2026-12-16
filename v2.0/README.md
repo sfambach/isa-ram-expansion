@@ -103,6 +103,20 @@ Examples: [`gal/examples/`](gal/examples) (`ramexp2.json` = default map, `tandy-
 - Drawing: [`bracket-drawing.pdf`](bracket/bracket-drawing.pdf); rebuild with `sh bracket/build.sh` (OpenSCAD, xvfb-run, matplotlib).
 - Not printed or test-fitted yet.
 
+## Future idea: setup ROM instead of DIP switches (not planned)
+
+Settings could be made in a boot menu instead of on the DIP switch. Best as an add-on module for the XT-IDE Universal BIOS (XUB), so the card does not need an own ROM and its own address selector.
+
+What it would need:
+- **Card side:** I/O decoder with selectable base port (74LS688 + small DIP/jumper), an 8-bit config latch (74LS273) and 2× 74LS157 as a multiplexer in front of the GAL: after RESET the DIP switch is active, after a write the latch. The GAL has no free input, so the select flip-flop is an extra part.
+- **ROM side:** a setup module next to XUB in the 28C256 (2-4 KB assembler): menu (hotkey at boot), writes the latch, raises the BIOS memory size at 40:13, stores the settings in the EEPROM (like the XUB flash tool does).
+- **Own ROM instead of XUB:** EEPROM socket plus ROM address selector (74LS688 + 3-4 jumpers for C8000/D0000/D8000/E0000), so 2 more ICs.
+- **Fail safe:** DIP switch stays as default; a "setup off" switch or holding a key ignores the stored values.
+- **UMBs** still need a DOS driver (e.g. USE!UMBS), the ROM cannot hand them to DOS.
+
+Rough cost: +4-6 ICs, about +3-5 EUR parts, a larger board, firmware work in assembler.
+At the moment this does not look economical: the DIP switch plus the GAL generator already covers every useful memory map.
+
 ## Resistor values (check of v1.1)
 
 | Part (v1.1 PCB) | Value | Check |
