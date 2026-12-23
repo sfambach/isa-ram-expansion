@@ -19,6 +19,7 @@ rm -f $T/route.ses
 (cd $T && timeout 1200 xvfb-run -a java -jar ${FREEROUTING:-/opt/tools/freerouting.jar} -de $T/route.dsn -do $T/route.ses -mp ${PASSES:-60} 2>&1 | grep -E "completed|unrouted|incomplete" | tail -3)
 python3 finish.py $T/route.kicad_pcb $T/route.ses $K/$N.kicad_pcb
 python3 labels.py $K/$N.kicad_pcb
+python3 serial.py $K/$N.kicad_pcb  # JLC serial number (2D barcode&Number): solid 5x5 marker on the silkscreen, see serial.py
 python3 -c "import pcbnew;b=pcbnew.LoadBoard('$K/$N.kicad_pcb');pcbnew.WriteDRCReport(b,'$K/drc-report.txt',pcbnew.EDA_UNITS_MILLIMETRES,True)"
 grep -E "^\[" $K/drc-report.txt | sed 's/\]:.*/]/' | sort | uniq -c || true
 grep -E "unconnected pads" $K/drc-report.txt
